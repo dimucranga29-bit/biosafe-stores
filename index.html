@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biosafe Live Inventory</title>
+<link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0D47A1">
+    
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('sw.js')
+            .then(reg => console.log('Service Worker Registered'))
+            .catch(err => console.log('Service Worker Error', err));
+        });
+      }
+    </script>
+    <style>
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background-color: #f8f9fa; margin: 0; padding: 20px; color: #333; }
+        .app-container { max-width: 900px; margin: 0 auto; background: white; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); padding: 20px; }
+        h1 { color: #0056b3; margin-top: 0; border-bottom: 2px solid #e9ecef; padding-bottom: 10px; }
+        
+        /* Filter Section Styling */
+        .filter-section { display: flex; gap: 15px; margin: 15px 0; flex-wrap: wrap; }
+        .search-box, .dropdown-box { flex: 1; padding: 12px; border: 2px solid #dee2e6; border-radius: 6px; font-size: 16px; box-sizing: border-box; transition: border-color 0.3s; min-width: 250px; }
+        .search-box:focus, .dropdown-box:focus { border-color: #0056b3; outline: none; }
+        
+        /* Table Styling */
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #dee2e6; }
+        th { background-color: #0056b3; color: white; font-weight: 600; white-space: nowrap; }
+        tr:hover { background-color: #f1f3f5; }
+        
+        #status { font-weight: bold; color: #e67e22; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <h1>Stores Inventory</h1>
+    <div id="status">Loading live data from stores...</div>
+    
+    <div class="filter-section">
+        <select id="categoryFilter" class="dropdown-box" onchange="filterTable()">
+            <option value="All">All Categories</option>
+        </select>
+        
+        <input type="text" id="searchInput" class="search-box" placeholder="Search specific items or locations..." onkeyup="filterTable()">
+    </div>
+
+    <div class="table-container">
+        <table id="inventoryTable">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // --- REPLACE THIS WITH YOUR ACTUAL GOOGLE APPS SCRIPT URL ---
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwwPQuMEGJ16ddQK16zPpZpHLIMiNYQ1yNfHf5mTk2xGADG9SAcZ7bp-pkLXDav8ZRp/exec';
+    
+    let inventoryData = [];
+
+    async function loadData() {
+        try {
+            const response = await fetch(API_URL);
+            inventoryData = await response.json();
+            
+            document.getElementById('status').innerText = "Data loaded successfully!";
+            document.getElementById('status').style.color = "#27ae60";
+            setTimeout(() => document.getElementById('status').style.display = 'none', 3000);
+            
+            populateCategories(inventoryData);
+            buildTable(inventoryData);
+        } catch (error) {
+            document.getElementById('status').innerText = "Error loading data. Check your connection or URL.";
+            document.getElementById('status').style.color = "#c0392b";
+            console.error(error);
+        }
+    }
+
+    // NEW FUNCTION: Extract unique categories and build the dropdown
+    function populateCategories(data) {
+        // Change "Category" below if your column header has a different name
+        const categoryColumnName = "Category"; 
+        
+        // Find all unique categories, ignoring empty ones
+        const uniqueCategories = [...new Set(data.map(item => item[categoryColumnName]))].filter(Boolean);
+        
+        const dropdown = document.getElementById('categoryFilter');
+        uniqueCategories.forEach(category => {
+            let option = document.createElement('option');
+            option.value = category;
+            option.text = category;
+            dropdown.appendChild(option);
+        });
+    }
+
+    function buildTable(data) {
+        if (data.length === 0) {
+            document.getElementById('tableBody').innerHTML = "<tr><td colspan='100%'>No items found matching your search.</td></tr>";
+            return;
+        }
+
+        const tableHead = document.getElementById('tableHead');
+        const tableBody = document.getElementById('tableBody');
+        tableHead.innerHTML = "";
+        tableBody.innerHTML = "";
+
+        const headers = Object.keys(data[0]);
+        let headerRow = "<tr>";
+        headers.forEach(header => {
+            headerRow += `<th>${header}</th>`;
+        });
+        headerRow += "</tr>";
+        tableHead.innerHTML = headerRow;
+
+        data.forEach(item => {
+            let row = "<tr>";
+            headers.forEach(header => {
+                row += `<td>${item[header]}</td>`;
+            });
+            row += "</tr>";
+            tableBody.innerHTML += row;
+        });
+    }
+
+    // UPGRADED FUNCTION: Filters by both dropdown and search box
+    function filterTable() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        const selectedCategory = document.getElementById('categoryFilter').value;
+        const categoryColumnName = "Category"; // Make sure this matches your sheet
+        
+        const filteredData = inventoryData.filter(item => {
+            // 1. Check if it matches the selected category (or if "All" is selected)
+            const categoryMatch = (selectedCategory === "All") || (item[categoryColumnName] === selectedCategory);
+            
+            // 2. Check if it matches the text typed in the search bar
+            const searchMatch = Object.values(item).some(val => 
+                String(val).toLowerCase().includes(query)
+            );
+            
+            return categoryMatch && searchMatch;
+        });
+        
+        buildTable(filteredData);
+    }
+
+    window.onload = loadData;
+</script>
+
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "Biosafe Inventory",
+  "short_name": "Stores App",
+  "description": "Live stores inventory search for Biosafe",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#F0F4F8",
+  "theme_color": "#7ac351"
+}
